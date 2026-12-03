@@ -49,5 +49,5 @@ Referências: [faixa do BMP280 (Bosch)](https://www.bosch-sensortec.com/media/bo
 exporta os registros originais. As duas últimas exigem `dispositivo` e aceitam
 `inicio`/`fim` ISO 8601 com fuso, `turno=todos|dia|noite` e `meses=1,2,...`.
 O intervalo inclui início, exclui fim e tem no máximo 366 dias. Sem datas,
-consulta as últimas 24 horas. Todas respeitam o token opcional da API existente.
+consulta as últimas 24 horas. Todas respeitam o token opcional da API.
 

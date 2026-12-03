@@ -1,7 +1,7 @@
-# Servidor da estação meteorológica
+# Servidor
 
-Recebe as leituras do ESP32, armazena em SQLite e disponibiliza o painel
-HTML, CSS e JavaScript. Python 3.8+; somente biblioteca padrão.
+Recebe as leituras do ESP32, armazena em SQLite e disponibiliza o painel web
+(HTML, CSS e JavaScript). Usa Python 3.8+ e somente a biblioteca padrão.
 
 ## Estrutura
 
@@ -15,74 +15,49 @@ servidor/
 │   └── static/           # HTML, CSS, JavaScript e ícone
 ├── tests/                # Testes do receptor e do painel
 ├── docs/
-│   ├── OPERACAO.md       # Docker, rede, apresentação e diagnóstico
+│   ├── OPERACAO.md       # Docker, rede, testes e diagnóstico
 │   ├── PAINEL.md         # Uso da interface e API de consulta
 │   └── DESENVOLVIMENTO.md
-├── data/                 # Banco da execução local; não vai para a imagem
+├── data/                 # Banco da execução local (não versionado)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .dockerignore
 ├── .gitignore
-├── .env.example
-└── README.md
+└── .env.example
 ```
 
-O `.env` real fica na raiz de `servidor/`, junto ao Compose, e não é versionado.
-Todos os comandos abaixo devem ser executados **dentro de `servidor/`**.
+Os comandos abaixo devem ser executados **dentro de `servidor/`**.
 
-## Executar no Ubuntu ou Pop!_OS
+## Executar com Docker
 
-Com Docker Engine e Compose v2 disponíveis:
+Requer Docker Engine e Docker Compose v2.
 
 ```bash
 test -f .env || cp .env.example .env
 docker compose up -d --build
 docker compose ps
-```
-
-Abra `http://IP_DO_SERVIDOR:49173/`. A API usada pelo ESP32 continua em
-`http://IP_DO_SERVIDOR:49173/api/medicoes`. Porta e token são configurados no `.env`.
-
-O histórico Docker permanece em `/dados/dados.sqlite3`, no volume `medicoes`
-do projeto Compose `estacao-meteorologica`. A organização das pastas não muda
-esse volume. **Não use `docker compose down -v` se quiser preservar o histórico.**
-O banco em `data/` é separado: pertence à execução local sem Docker.
-
-## Atualizar a instalação existente
-
-No PowerShell do Windows, envie o conteúdo atualizado sem copiar configurações,
-banco local ou caches:
-
-```powershell
-$arquivos = Get-ChildItem -Force "C:\caminho\para\clima_campo\servidor" -Exclude ".env","data","__pycache__","*.sqlite3*"
-scp -r $arquivos.FullName usuario@IP_DO_SERVIDOR:~/docker/servidor/
-```
-
-No Ubuntu:
-
-```bash
-cd ~/docker/servidor
-docker compose up -d --build
-docker compose ps
 curl http://127.0.0.1:49173/health
 ```
 
-Abra o painel e atualize com Ctrl + F5. Não é necessário regravar os firmwares.
-O Dockerfile agora copia `app/` e inicia `python -m app`; envie ambos juntos.
-O Compose mantém o nome do projeto e do volume para reutilizar os dados existentes.
+O painel fica em `http://IP_DO_SERVIDOR:49173/` e a API usada pelo ESP32 em
+`http://IP_DO_SERVIDOR:49173/api/medicoes`. Porta e token são definidos no `.env`,
+que não deve ser versionado.
 
-O SCP copia arquivos, mas não remove os arquivos antigos do destino. Depois de
-confirmar que o container atualizado está saudável, os arquivos legados abaixo
-podem ser removidos da raiz de `~/docker/servidor`:
+O histórico fica em `/dados/dados.sqlite3`, no volume `medicoes` do projeto
+Compose `estacao-meteorologica`. **`docker compose down -v` apaga o volume e o
+histórico.**
+
+## Atualizar
+
+Depois de alterar o código, reconstrua e reinicie o serviço:
 
 ```bash
-rm -f -- servidor.py painel.py test_servidor.py test_painel.py EXECUCAO_MANUAL.md estacao-meteorologica.service
+docker compose up -d --build
 ```
 
-A antiga pasta `static/` e os caches `__pycache__/` da raiz também são obsoletos;
-esta versão usa `app/static/`. Não remova `.env`, bancos ou volumes. Mesmo se
-restarem arquivos antigos no destino, eles não são copiados para a imagem:
-`.dockerignore` permite somente a aplicação e o Dockerfile.
+O volume é mantido, então o histórico é preservado. Os firmwares não precisam
+ser regravados quando só o servidor muda. A imagem recebe apenas `app/`; o
+`.dockerignore` deixa testes, documentação, `.env` e bancos de fora.
 
 ## Desenvolvimento e testes
 
@@ -91,14 +66,13 @@ python3 -m app --host 127.0.0.1 --port 49173
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Na execução local, o banco padrão é `data/dados.sqlite3`; a pasta é criada
-automaticamente. Use `--db /caminho/banco.sqlite3` para escolher outro destino.
-O `.env` é carregado pelo Compose. Sem Docker, exporte `ESTACAO_API_TOKEN`
-no terminal se quiser autenticação.
+Na execução local, o banco padrão é `data/dados.sqlite3`, criado
+automaticamente. Use `--db /caminho/banco.sqlite3` para escolher outro arquivo.
+Sem Docker, defina a variável `ESTACAO_API_TOKEN` para ativar a autenticação.
 
 ## Documentação
 
-- [Operação, Wi-Fi e apresentação](docs/OPERACAO.md)
+- [Operação, rede e testes](docs/OPERACAO.md)
 - [Painel e consultas da API](docs/PAINEL.md)
 - [Desenvolvimento e manutenção](docs/DESENVOLVIMENTO.md)
 - [Configuração do ESP32](../esp32/README.md)

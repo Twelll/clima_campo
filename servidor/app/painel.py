@@ -1,4 +1,4 @@
-"""Consultas do painel e exportacao; mantem o banco e o protocolo existentes."""
+"""Consultas do painel, filtros, resumos e exportacao CSV."""
 from datetime import datetime, timedelta, timezone
 import math
 import re

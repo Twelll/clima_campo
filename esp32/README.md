@@ -1,21 +1,9 @@
-# Gateway ESP32: encaminhamento de leituras periódicas
+# Gateway (ESP32)
 
-O ESP32 fica acordado, com Wi-Fi e NRF24 disponíveis. O Arduino define a
-frequência: coleta/transmite a cada **60 segundos**, ajustável para 30 segundos.
-Cada leitura válida recebida gera um POST ao servidor. Leituras já confirmadas
-não são enviadas novamente em intervalos fixos.
+Recebe as leituras do nó de campo pelo NRF24L01, valida temperatura e umidade,
+monta um JSON e envia por Wi-Fi (HTTP POST) ao servidor.
 
-O loop trata rádio, configuração serial e reconexão/reenvio por `millis()`.
-Não há light sleep, tarefa adicional, fila de 60 itens nem transporte HTTP
-personalizado. O envio usa `WiFiClient` e `HTTPClient` da plataforma. A chamada
-HTTP é síncrona e tem timeout; a redução de frequência não a torna assíncrona
-nem garante eliminar uma eventual latência da rede.
-
-## Carregar os dois firmwares
-
-Atualize também `../arduino/arduino.ino`. Os dois agora configuram explicitamente
-o payload RF em 16 bytes e devem ser carregados juntos. Pinos, endereço, canal e
-ordem dos quatro floats foram mantidos. O contrato JSON e o servidor não mudam.
+## Carregar
 
 Abra `esp32.ino` na Arduino IDE com estes arquivos na mesma pasta:
 
@@ -26,49 +14,62 @@ configuracao_rede.h
 envio_rede.h
 ```
 
-Os arquivos `requisicao_http.h` e seu teste antigo foram removidos da arquitetura.
-Se você estiver usando uma cópia em outra pasta, substitua pelos arquivos atuais.
+Instale a biblioteca **RF24** e o suporte a placas ESP32. As ligações estão em
+[`../esquema_ligacao_componentes.md`](../esquema_ligacao_componentes.md).
+O formato do pacote de rádio (quatro `float`, 16 bytes), o endereço, o canal e a
+taxa precisam ser iguais aos do firmware do Arduino.
 
-## Configurar pelo monitor serial
+## Configurar a rede pelo monitor serial
 
-115200 baud, finalizar com nova linha, um comando por vez:
+Use **115200 baud**, com final de linha **nova linha**, e envie um comando por vez:
 
 ```text
-ssid NOME_DO_WIFI_OU_HOTSPOT
-senha SENHA_DO_WIFI
-servidor http://IP_DO_NOTEBOOK:49173/api/medicoes
+ssid NOME_DA_REDE
+senha SENHA_DA_REDE
+servidor http://IP_DO_SERVIDOR:49173/api/medicoes
 salvar
 status
 ```
 
-Não coloque aspas; espaços no nome/senha são preservados. `senha` sem argumento
-configura rede aberta. `token VALOR` configura autenticação e `token` sem argumento
-remove o token. `ajuda` lista os comandos. Senha e token não são impressos.
+| Comando | Efeito |
+|---|---|
+| `ssid NOME` | Define a rede Wi-Fi (espaços são aceitos, sem aspas) |
+| `senha VALOR` | Define a senha; `senha` sem argumento configura rede aberta |
+| `servidor URL` | Endereço da API, no formato `http://IP:PORTA/api/medicoes` |
+| `token VALOR` | Token de autenticação; `token` sem argumento remove |
+| `salvar` | Grava na memória NVS e aplica sem reiniciar |
+| `status` | Mostra a configuração ativa, sem exibir senha e token |
+| `ajuda` | Lista os comandos |
 
-As configurações existentes em NVS continuam válidas, com prioridade sobre
-`config.h`. Não é necessário reconfigurar após upload normal sem apagar NVS.
-O monitor serial permanece disponível; não há janela de configuração ou reset
-obrigatório para digitar. Durante um POST, os comandos podem aguardar até o timeout.
+A configuração salva na NVS permanece após desligar e tem prioridade sobre os
+valores iniciais de `config.h`. Durante um envio HTTP, os comandos podem aguardar
+até o fim do tempo limite da requisição.
 
-## Falhas
+## Funcionamento
 
-Há somente **uma medição pendente**. Se o envio falhar, ela pode ser reenviada
-após 30 s; se chegar uma medição nova antes da confirmação, substitui a anterior,
-com aviso no serial. Essa política privilegia o valor atual e não preserva todo
-o histórico durante quedas. Reiniciar perde a medição pendente em RAM.
+- O ESP32 fica sempre ativo, com Wi-Fi e rádio disponíveis. A frequência das
+  leituras é definida pelo Arduino.
+- Cada leitura válida gera um POST com `dispositivo` (derivado do MAC),
+  `inicializacao` (aleatório a cada boot), `sequencia` e os quatro valores medidos.
+  Campos NaN são enviados como `null`.
+- O envio usa `WiFiClient` e `HTTPClient`, de forma síncrona e com tempo limite.
+- Os logs do monitor serial usam os prefixos `[RF]`, `[WiFi]` e `[HTTP]`.
 
-O servidor continua evitando duplicações por dispositivo, boot e sequência.
-HTTP 201 indica nova gravação; HTTP 200 indica medição já gravada. Os logs agora
-são curtos: `[RF]`, `[WiFi]` e `[HTTP]`; os diagnósticos detalhados TCP foram retirados.
+## Falhas de rede
+
+O gateway guarda **uma medição pendente**. Se o envio falhar, ela é reenviada
+após 30 s. Se uma nova leitura chegar antes da confirmação, ela substitui a
+pendente, com aviso no serial. Essa política prioriza o valor mais recente e
+pode deixar lacunas no histórico durante quedas longas. Reiniciar o ESP32
+descarta a medição pendente.
+
+O servidor evita duplicação pela combinação de dispositivo, inicialização e
+sequência: HTTP 201 indica nova gravação e HTTP 200 indica medição já gravada.
 
 ## Teste físico
 
-1. Suba o container conforme `../servidor/README.md`.
-2. Ligue o ESP32, configure se necessário e aguarde conexão Wi-Fi.
-3. Ligue/reinicie o Arduino. Ele faz uma coleta imediata e as próximas a cada 60 s.
-4. Confira um `[RF]` e uma confirmação HTTP por coleta.
-5. Espere pelo menos dois ciclos completos e teste reconexão/mudança de rede.
-
-O backend não precisa ser reenviado/reconstruído por causa desta refatoração.
-O pacote de 5 bytes da atividade anterior é outro protocolo e não deve ser
-usado com estes firmwares de quatro floats/16 bytes.
+1. Inicie o servidor conforme [`../servidor/README.md`](../servidor/README.md).
+2. Ligue o ESP32, configure a rede se necessário e aguarde a conexão Wi-Fi.
+3. Ligue o Arduino. A primeira coleta é imediata e as próximas seguem o intervalo configurado.
+4. Confira, a cada coleta, uma linha `[RF]` e uma confirmação `[HTTP]`.
+5. Acompanhe pelo menos dois ciclos e teste a reconexão após desligar e religar a rede.

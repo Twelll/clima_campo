@@ -112,7 +112,7 @@ AHT20 + BMP280
                              ESP32
                                │ Wi-Fi
                                ▼
-                  Servidor Ubuntu / Pop!_OS
+                  Servidor (Docker)  
                                │
                                ▼
                       Banco + painel web

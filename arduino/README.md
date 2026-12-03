@@ -1,26 +1,48 @@
-# Arduino Uno: coleta e transmissão periódicas
+# Nó de campo (Arduino Uno)
 
-Abra `arduino.ino` e carregue no Uno. Monitor serial: **9600 baud**.
+Lê o AHT20 (temperatura e umidade) e o BMP280 (pressão e temperatura auxiliar)
+pelo barramento I²C e transmite as leituras ao gateway por um NRF24L01.
 
-No começo do sketch:
+## Carregar
+
+1. Instale na Arduino IDE as bibliotecas **Adafruit AHTX0**, **Adafruit BMP280**
+   e **RF24**.
+2. Abra `arduino.ino`, selecione a placa **Arduino Uno** e carregue.
+3. Monitor serial: **9600 baud**.
+
+As ligações estão em [`../esquema_ligacao_componentes.md`](../esquema_ligacao_componentes.md).
+
+## Intervalo de coleta
 
 ```cpp
 constexpr unsigned long INTERVALO_LEITURA_MS = 60000UL;
 ```
 
-Use `30000UL` para coletar/transmitir a cada 30 segundos. O agendamento usa
-`millis()`, com subtração sem sinal para lidar com transbordamento, sem um
-`delay(60000)` nem leituras contínuas. A primeira coleta é imediata; um ciclo
-atrasado não dispara várias leituras de recuperação em sequência.
+O padrão é 60 s. Para 30 s, use `30000UL`. A primeira coleta acontece logo após
+ligar a placa. O agendamento usa `millis()` com subtração sem sinal, que continua
+correta quando o contador transborda, e um ciclo atrasado não gera leituras em
+sequência. Entre as transmissões, o NRF24L01 fica em power-down.
 
-Sensores e rádio só são acionados pelo ciclo de coleta/envio. O NRF24 do Uno
-fica em power-down entre transmissões; `millis()` não coloca a CPU do Uno em sono.
+## Pacote de rádio
 
-A ausência do BMP280 não trava o AHT20: os campos BMP ficam NaN e o gateway
-os representa como null no JSON. Se o AHT20 falhar, não transmite essa leitura
-e tenta inicializá-lo novamente no próximo ciclo. Isso não calibra nem corrige
-um BMP280 que responde mas produz valores incorretos.
+O pacote tem 16 bytes: quatro `float` na ordem `temp_aht`, `umidade`, `pressao`
+e `temp_bmp`. O mesmo formato, o endereço `00001`, o canal 108 e a taxa de
+250 kbit/s estão configurados no firmware do ESP32. Os dois firmwares precisam
+usar a mesma definição de `DadosClima`.
 
-Atualize também o ESP32: ambos configuram explicitamente payload RF de 16 bytes.
-Ligue primeiro o receptor ESP32 e depois o Uno para receber a primeira coleta.
-Não houve mudança de pinos, endereço RF, canal ou ordem dos quatro floats.
+## Tratamento de falhas
+
+- **AHT20 indisponível ou com leitura fora de -40 a 85 °C / 0 a 100 %:** o ciclo
+  é descartado e o sensor é reinicializado no próximo ciclo.
+- **BMP280 ausente:** os campos de pressão e temperatura auxiliar vão como NaN e
+  o gateway os representa como `null`. Temperatura e umidade continuam sendo enviadas.
+- **Sem confirmação do rádio (ACK):** a leitura é descartada e o próximo ciclo
+  envia uma nova.
+
+Um BMP280 que responde, mas entrega valores incorretos, não é detectado pelo
+firmware. O painel sinaliza pressões fora de 300 a 1100 hPa.
+
+## Ordem de inicialização
+
+Ligue primeiro o gateway ESP32 e depois o Uno, para que a primeira coleta já
+seja recebida.
