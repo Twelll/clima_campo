@@ -1,0 +1,7 @@
+# Somente a aplicacao entra no contexto da imagem.
+*
+!Dockerfile
+!app/
+!app/**
+**/__pycache__/
+**/*.pyc

@@ -54,8 +54,8 @@ No PowerShell do Windows, envie o conteúdo atualizado sem copiar configuraçõe
 banco local ou caches:
 
 ```powershell
-$arquivos = Get-ChildItem -Force "C:\Meus_documentos\Estacao_Metereologica\servidor" -Exclude ".env","data","__pycache__","*.sqlite3*"
-scp -r $arquivos.FullName well@192.168.1.100:~/docker/servidor/
+$arquivos = Get-ChildItem -Force "C:\caminho\para\clima_campo\servidor" -Exclude ".env","data","__pycache__","*.sqlite3*"
+scp -r $arquivos.FullName usuario@IP_DO_SERVIDOR:~/docker/servidor/
 ```
 
 No Ubuntu:
