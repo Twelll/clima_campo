@@ -9,7 +9,25 @@ envia as leituras por rádio a um gateway. O gateway as encaminha por Wi-Fi a um
 servidor local, que guarda o histórico e oferece um painel web com gráficos,
 alertas visuais e exportação CSV.
 
-![Monitores seriais do Arduino e do ESP32 durante a operação](docs/img/serial_arduino_esp32.jpg)
+![Componentes do protótipo: à esquerda, o gateway (ESP32 e NRF24L01 com antena); à direita, o nó de campo (Arduino Uno, módulo AHT20/BMP280 e NRF24L01 com antena)](docs/img/componentes_prototipo.jpg)
+
+*Componentes do protótipo. À esquerda, o gateway: ESP32 e NRF24L01 com antena.
+À direita, o nó de campo: Arduino Uno, módulo AHT20/BMP280 e NRF24L01 com antena.*
+
+## Funcionamento
+
+![Monitores seriais do ESP32 (esquerda) e do Arduino Uno (direita) durante a operação](docs/img/serial_arduino_esp32.jpg)
+
+*Monitores seriais em operação. O Arduino (direita) lê os sensores e recebe a
+confirmação do rádio; o ESP32 (esquerda) recebe cada leitura e a envia ao
+servidor, que responde HTTP 201 em cerca de 30 a 40 ms.*
+
+![Painel web com as leituras reais da estação de campo](docs/img/painel_estacao.png)
+
+*Painel com leituras reais da estação. A pressão registrada (~1460 hPa) está fora
+da faixa física por um defeito conhecido no módulo BMP280; o painel identifica a
+leitura anômala e exibe o aviso "Verificar sensor". Os valores extremos no início
+dos gráficos também são leituras registradas e foram mantidos no histórico.*
 
 ## Arquitetura
 
@@ -82,6 +100,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 
 ## Limitações conhecidas
 
+- O módulo BMP280 do protótipo apresenta defeito e registra pressão fora da faixa
+  física (~1460 hPa). Temperatura e umidade (AHT20) não são afetadas.
 - Os alertas são visuais no painel, também acessível pelo celular na rede local.
   Ainda não há notificação push.
 - O ESP32 guarda uma única leitura pendente em caso de falha de rede; quedas longas
